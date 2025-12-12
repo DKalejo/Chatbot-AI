@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot de Videojuegos</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #chat-container { width: 90%; max-width: 600px; height: 80vh; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,0.1); border-radius: 8px; display: flex; flex-direction: column; }
+        #chat-box { flex-grow: 1; padding: 20px; overflow-y: auto; border-bottom: 1px solid #ddd; }
+        .message { margin-bottom: 15px; }
+        .message .sender { font-weight: bold; margin-bottom: 5px; }
+        .user-message { text-align: right; }
+        .bot-message .text { background-color: #e9e9eb; display: inline-block; padding: 10px; border-radius: 10px; }
+        #input-container { display: flex; padding: 10px; }
+        #user-input { flex-grow: 1; border: 1px solid #ccc; border-radius: 20px; padding: 10px 15px; font-size: 16px; }
+        #send-button { background-color: #007bff; color: white; border: none; border-radius: 50%; width: 40px; height: 40px; margin-left: 10px; cursor: pointer; font-size: 20px; }
+        #send-button:hover { background-color: #0056b3; }
+    </style>
+</head>
+<body>
+
+<div id="chat-container">
+    <div id="chat-box">
+        <div class="message bot-message">
+            <div class="sender">Chatbot</div>
+            <div class="text">¡Hola! Soy un experto en videojuegos. ¿En qué puedo ayudarte hoy?</div>
+        </div>
+    </div>
+    <div id="input-container">
+        <input type="text" id="user-input" placeholder="Escribe tu pregunta sobre videojuegos...">
+        <button id="send-button">→</button>
+    </div>
+</div>
+
+<script>
+    const chatBox = document.getElementById('chat-box');
+    const userInput = document.getElementById('user-input');
+    const sendButton = document.getElementById('send-button');
+
+    // El historial que se enviará a la API.
+    // Formato: [{role: 'user'|'model', parts: [{text: '...'}]}]
+    let conversationHistory = [];
+
+    async function sendMessage() {
+        const messageText = userInput.value.trim();
+        if (messageText === '') return;
+
+        // 1. Mostrar el mensaje del usuario en la interfaz
+        appendMessage('Tú', messageText, 'user-message');
+        userInput.value = '';
+
+        try {
+            // 2. Enviar el mensaje y el historial a la API
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    message: messageText,
+                    history: conversationHistory 
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            // 3. Mostrar la respuesta del bot
+            if (data.success) {
+                appendMessage('Chatbot', data.response, 'bot-message');
+                
+                // 4. Actualizar el historial de la conversación para el próximo turno
+                conversationHistory.push({ role: 'user', parts: [{ text: messageText }] });
+                conversationHistory.push({ role: 'model', parts: [{ text: data.response }] });
+
+            } else {
+                appendMessage('Error', data.error, 'bot-message');
+            }
+
+        } catch (error) {
+            console.error('Error al enviar el mensaje:', error);
+            appendMessage('Error', 'No se pudo obtener una respuesta del servidor.', 'bot-message');
+        }
+    }
+
+    function appendMessage(sender, text, className) {
+        const messageElement = document.createElement('div');
+        messageElement.classList.add('message', className);
+
+        const senderElement = document.createElement('div');
+        senderElement.classList.add('sender');
+        senderElement.textContent = sender;
+
+        const textElement = document.createElement('div');
+        textElement.classList.add('text');
+        textElement.textContent = text;
+
+        messageElement.appendChild(senderElement);
+        messageElement.appendChild(textElement);
+        chatBox.appendChild(messageElement);
+        chatBox.scrollTop = chatBox.scrollHeight; // Auto-scroll hacia abajo
+    }
+
+    sendButton.addEventListener('click', sendMessage);
+    userInput.addEventListener('keypress', (event) => {
+        if (event.key === 'Enter') {
+            sendMessage();
+        }
+    });
+</script>
+
+</body>
+</html>
